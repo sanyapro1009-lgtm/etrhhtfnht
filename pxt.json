@@ -1,0 +1,13 @@
+{
+    "name": "polymusic",
+    "version": "1.0.1",
+    "description": "Несколько мелодий и басов одновременно, с сеточным редактором нот",
+    "dependencies": {
+        "core": "*"
+    },
+    "files": [
+        "README.md",
+        "polymusic.ts"
+    ],
+    "public": true
+}
