@@ -1,6 +1,6 @@
 {
     "name": "polymusic",
-    "version": "1.0.2",
+    "version": "1.0.3",
     "description": "Несколько мелодий и басов одновременно, с сеточным редактором нот",
     "dependencies": {
         "core": "*"

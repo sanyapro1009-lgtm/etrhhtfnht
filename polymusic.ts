@@ -72,12 +72,11 @@ namespace polyMusic {
     let voices: Voice[] = [];
     let mix: number[] = [0, 0, 0, 0, 0];
     let mixerRunning = false;
-    let stepMs = 8;
+    let stepMs = 6;
     let bassShift = -1;
     let bassStyle = PolyBassStyle.Sustain;
     let lastFreq = -1;
     let tick = 0;
-    let bassTick = 0;
     let bassHarm = true;
     const BASS_MIN_FREQ = 98; // ниже динамик micro:bit почти не звучит
 
@@ -166,7 +165,7 @@ namespace polyMusic {
                 const now = control.millis();
                 let hasActive = false;
                 let n = 0;
-                let bassF = 0;
+                let nBass = 0;
                 for (let i = 0; i < voices.length; i++) {
                     const v = voices[i];
                     if (!v.active) continue;
@@ -182,29 +181,27 @@ namespace polyMusic {
                             sounding = elapsed * 100 < dur * v.gate;
                         }
                         if (sounding) {
-                            if (i >= 3 && elapsed < 50) {
-                                // "удар" баса: высота быстро падает к целевой
-                                f = Math.round(f * (1 + (50 - elapsed) / 100));
+                            if (i >= 3) {
+                                if (elapsed < 50) {
+                                    // "удар" баса: высота быстро падает к целевой
+                                    f = Math.round(f * (1 + (50 - elapsed) / 100));
+                                }
+                                nBass++;
                             }
-                            if (i >= 3 && bassF == 0) {
-                                bassF = f;
-                            } else {
-                                mix[n] = f;
-                                n++;
-                            }
+                            mix[n] = f;
+                            n++;
                         }
                     }
                 }
                 if (!hasActive) break;
                 let out = 0;
-                if (bassF > 0 && (n == 0 || tick % 2 == 0)) {
-                    out = bassF; // бас звучит каждый второй такт
-                    if (bassHarm && bassTick % 3 == 2) out = bassF * 2; // гармоника
-                    bassTick++;
-                } else if (n > 0) {
-                    out = mix[Math.idiv(tick, 2) % n];
+                if (n > 0) {
+                    // все голоса делят время поровну
+                    out = mix[tick % n];
+                    // утолщение: только когда играет один бас без мелодий
+                    if (bassHarm && n == nBass && tick % 3 == 2) out = out * 2;
+                    tick++;
                 }
-                if (bassF > 0 || n > 0) tick++;
                 if (out != lastFreq) {
                     music.ringTone(out);
                     lastFreq = out;
