@@ -41,6 +41,13 @@ enum PolyBassStyle {
     Pulse = 2
 }
 
+enum PolyMixMode {
+    //% block="clean (bass hits)"
+    Clean = 0,
+    //% block="chord (all at once)"
+    Chord = 1
+}
+
 //% weight=95 color=#D400D4 icon="\uf001" block="Poly Music"
 //% groups=['Play', 'Stop', 'Settings']
 namespace polyMusic {
@@ -78,6 +85,8 @@ namespace polyMusic {
     let lastFreq = -1;
     let tick = 0;
     let bassHarm = true;
+    let cleanMode = true;
+    const CLEAN_BASS_GATE = 40; // % ноты, пока бас заглушает мелодии
     const BASS_MIN_FREQ = 98; // ниже динамик micro:bit почти не звучит
 
     function init() {
@@ -165,32 +174,39 @@ namespace polyMusic {
                 const now = control.millis();
                 let hasActive = false;
                 let n = 0;
-                let nBass = 0;
+                let bassF = 0;
                 for (let i = 0; i < voices.length; i++) {
                     const v = voices[i];
                     if (!v.active) continue;
                     advance(v, now);
                     if (!v.active) continue;
                     hasActive = true;
-                    let f = v.freqs[v.index];
+                    const f = v.freqs[v.index];
                     if (f > 0) {
+                        let gate = v.gate;
+                        const isBass = i >= 3;
+                        if (cleanMode && isBass && gate > CLEAN_BASS_GATE) gate = CLEAN_BASS_GATE;
                         let sounding = true;
-                        const dur = v.durs[v.index];
-                        const elapsed = now - (v.noteEnd - dur);
-                        if (v.gate < 100) {
-                            sounding = elapsed * 100 < dur * v.gate;
+                        if (gate < 100) {
+                            const dur = v.durs[v.index];
+                            const elapsed = now - (v.noteEnd - dur);
+                            sounding = elapsed * 100 < dur * gate;
                         }
                         if (sounding) {
-                            if (i >= 3) nBass++;
-                            mix[n] = f;
-                            n++;
+                            if (cleanMode && isBass) {
+                                if (bassF == 0) bassF = f;
+                            } else {
+                                mix[n] = f;
+                                n++;
+                            }
                         }
                     }
                 }
                 if (!hasActive) break;
                 let out = 0;
-                if (n > 0) {
-                    // все голоса делят время поровну
+                if (bassF > 0) {
+                    out = bassF; // в чистом режиме бас заглушает мелодии на время удара
+                } else if (n > 0) {
                     out = mix[tick % n];
                     tick++;
                 }
@@ -349,6 +365,19 @@ namespace polyMusic {
     //% group="Settings" weight=35 blockGap=8
     export function setBassHarmonics(on: boolean): void {
         bassHarm = on;
+    }
+
+    /**
+     * Режим микширования. "clean": бас звучит короткими ударами в начале нот,
+     * остальное время играют мелодии, поэтому звук чище. "chord": все голоса
+     * звучат одновременно за счёт быстрого переключения, но с щелчками.
+     */
+    //% blockId=polymusic_mix_mode
+    //% block="set mixing mode to %mode"
+    //% mode.defl=PolyMixMode.Clean
+    //% group="Settings" weight=45 blockGap=8
+    export function setMixMode(mode: PolyMixMode): void {
+        cleanMode = mode == PolyMixMode.Clean;
     }
 
     /**
