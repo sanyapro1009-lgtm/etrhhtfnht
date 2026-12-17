@@ -46,13 +46,23 @@ enum PolyBassStyle {
 namespace polyMusic {
 
     class Voice {
-        freqs: number[] = [];
-        durs: number[] = [];
-        loop: boolean = false;
-        active: boolean = false;
-        index: number = 0;
-        noteEnd: number = 0;
-        gate: number = 100; // % длительности ноты, пока она звучит
+        freqs: number[];
+        durs: number[];
+        loop: boolean;
+        active: boolean;
+        index: number;
+        noteEnd: number;
+        gate: number; // % длительности ноты, пока она звучит
+
+        constructor() {
+            this.freqs = [];
+            this.durs = [];
+            this.loop = false;
+            this.active = false;
+            this.index = 0;
+            this.noteEnd = 0;
+            this.gate = 100;
+        }
     }
 
     const VOICE_COUNT = 5; // 0..2 мелодии, 3..4 басы
@@ -149,32 +159,43 @@ namespace polyMusic {
                 const now = control.millis();
                 let hasActive = false;
                 let n = 0;
+                let bassF = 0;
                 for (let i = 0; i < voices.length; i++) {
                     const v = voices[i];
                     if (!v.active) continue;
                     advance(v, now);
                     if (!v.active) continue;
                     hasActive = true;
-                    const f = v.freqs[v.index];
+                    let f = v.freqs[v.index];
                     if (f > 0) {
                         let sounding = true;
+                        const dur = v.durs[v.index];
+                        const elapsed = now - (v.noteEnd - dur);
                         if (v.gate < 100) {
-                            const dur = v.durs[v.index];
-                            const elapsed = now - (v.noteEnd - dur);
                             sounding = elapsed * 100 < dur * v.gate;
                         }
                         if (sounding) {
-                            mix[n] = f;
-                            n++;
+                            if (i >= 3 && elapsed < 50) {
+                                // "удар" баса: высота быстро падает к целевой
+                                f = Math.round(f * (1 + (50 - elapsed) / 100));
+                            }
+                            if (i >= 3 && bassF == 0) {
+                                bassF = f;
+                            } else {
+                                mix[n] = f;
+                                n++;
+                            }
                         }
                     }
                 }
                 if (!hasActive) break;
                 let out = 0;
-                if (n > 0) {
-                    out = mix[tick % n];
-                    tick++;
+                if (bassF > 0 && (n == 0 || tick % 2 == 0)) {
+                    out = bassF; // бас звучит каждый второй такт
+                } else if (n > 0) {
+                    out = mix[Math.idiv(tick, 2) % n];
                 }
+                if (bassF > 0 || n > 0) tick++;
                 if (out != lastFreq) {
                     music.ringTone(out);
                     lastFreq = out;
