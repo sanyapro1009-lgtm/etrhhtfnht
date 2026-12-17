@@ -72,7 +72,7 @@ namespace polyMusic {
     let voices: Voice[] = [];
     let mix: number[] = [0, 0, 0, 0, 0];
     let mixerRunning = false;
-    let stepMs = 6;
+    let stepMs = 12; // реже переключения = меньше щелчков
     let bassShift = -1;
     let bassStyle = PolyBassStyle.Sustain;
     let lastFreq = -1;
@@ -181,13 +181,7 @@ namespace polyMusic {
                             sounding = elapsed * 100 < dur * v.gate;
                         }
                         if (sounding) {
-                            if (i >= 3) {
-                                if (elapsed < 50) {
-                                    // "удар" баса: высота быстро падает к целевой
-                                    f = Math.round(f * (1 + (50 - elapsed) / 100));
-                                }
-                                nBass++;
-                            }
+                            if (i >= 3) nBass++;
                             mix[n] = f;
                             n++;
                         }
@@ -198,8 +192,6 @@ namespace polyMusic {
                 if (n > 0) {
                     // все голоса делят время поровну
                     out = mix[tick % n];
-                    // утолщение: только когда играет один бас без мелодий
-                    if (bassHarm && n == nBass && tick % 3 == 2) out = out * 2;
                     tick++;
                 }
                 if (out != lastFreq) {
@@ -352,6 +344,7 @@ namespace polyMusic {
      */
     //% blockId=polymusic_bass_harmonics
     //% block="set bass thickening %on"
+    //% blockHidden=true
     //% on.shadow="toggleOnOff" on.defl=true
     //% group="Settings" weight=35 blockGap=8
     export function setBassHarmonics(on: boolean): void {
