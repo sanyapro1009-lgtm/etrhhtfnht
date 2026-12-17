@@ -77,6 +77,9 @@ namespace polyMusic {
     let bassStyle = PolyBassStyle.Sustain;
     let lastFreq = -1;
     let tick = 0;
+    let bassTick = 0;
+    let bassHarm = true;
+    const BASS_MIN_FREQ = 98; // ниже динамик micro:bit почти не звучит
 
     function init() {
         if (voices.length > 0) return;
@@ -100,7 +103,7 @@ namespace polyMusic {
         return 100;
     }
 
-    function parseInto(v: Voice, text: string, bpm: number, shift: number) {
+    function parseInto(v: Voice, text: string, bpm: number, shift: number, minFreq: number) {
         v.freqs = [];
         v.durs = [];
         if (bpm < 20) bpm = 20;
@@ -131,7 +134,11 @@ namespace polyMusic {
             oct += shift;
             if (oct < 0) oct = 0;
             if (oct > 8) oct = 8;
-            v.freqs.push(Math.round(BASE_FREQ[sem] * (1 << oct)));
+            let freq = Math.round(BASE_FREQ[sem] * (1 << oct));
+            if (minFreq > 0) {
+                while (freq < minFreq) freq = freq * 2;
+            }
+            v.freqs.push(freq);
             v.durs.push(colMs);
         }
     }
@@ -192,6 +199,8 @@ namespace polyMusic {
                 let out = 0;
                 if (bassF > 0 && (n == 0 || tick % 2 == 0)) {
                     out = bassF; // бас звучит каждый второй такт
+                    if (bassHarm && bassTick % 3 == 2) out = bassF * 2; // гармоника
+                    bassTick++;
                 } else if (n > 0) {
                     out = mix[Math.idiv(tick, 2) % n];
                 }
@@ -208,11 +217,11 @@ namespace polyMusic {
         });
     }
 
-    function startVoice(slot: number, text: string, bpm: number, mode: PolyMode, shift: number, gate: number) {
+    function startVoice(slot: number, text: string, bpm: number, mode: PolyMode, shift: number, gate: number, minFreq: number) {
         init();
         const v = voices[slot];
         v.active = false;
-        parseInto(v, text, bpm, shift);
+        parseInto(v, text, bpm, shift, minFreq);
         if (v.freqs.length == 0) return;
         v.loop = mode == PolyMode.Loop;
         v.gate = gate;
@@ -233,7 +242,7 @@ namespace polyMusic {
     //% mode.defl=PolyMode.Once
     //% group="Play" weight=100 blockGap=8
     export function playMelody(melody: string, channel: PolyChannel, tempo: number, mode: PolyMode): void {
-        startVoice(channel, melody, tempo, mode, 0, 100);
+        startVoice(channel, melody, tempo, mode, 0, 100, 0);
     }
 
     /**
@@ -248,7 +257,7 @@ namespace polyMusic {
     //% mode.defl=PolyMode.Loop
     //% group="Play" weight=90 blockGap=8
     export function playBass(bass: string, channel: PolyBassChannel, tempo: number, mode: PolyMode): void {
-        startVoice(channel, bass, tempo, mode, bassShift, gateFor(bassStyle));
+        startVoice(channel, bass, tempo, mode, bassShift, gateFor(bassStyle), BASS_MIN_FREQ);
     }
 
     /**
@@ -338,6 +347,18 @@ namespace polyMusic {
         const g = gateFor(style);
         voices[PolyBassChannel.Bass1].gate = g;
         voices[PolyBassChannel.Bass2].gate = g;
+    }
+
+    /**
+     * Утолщение баса: к основному тону подмешивается октава выше,
+     * так бас лучше слышен на маленьком динамике.
+     */
+    //% blockId=polymusic_bass_harmonics
+    //% block="set bass thickening %on"
+    //% on.shadow="toggleOnOff" on.defl=true
+    //% group="Settings" weight=35 blockGap=8
+    export function setBassHarmonics(on: boolean): void {
+        bassHarm = on;
     }
 
     /**

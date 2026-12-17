@@ -10,6 +10,7 @@
     "polyMusic.stopAll|block": "остановить все голоса",
     "polyMusic.setBassOctave|block": "сдвиг октавы баса %shift",
     "polyMusic.setBassStyle|block": "стиль баса %style",
+    "polyMusic.setBassHarmonics|block": "утолщение баса %on",
     "polyMusic.setMixStep|block": "шаг микширования %ms мс",
     "PolyChannel.Melody1|block": "мелодия 1",
     "PolyChannel.Melody2|block": "мелодия 2",
